@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>FitTrack – Personal Workout Tracker</title>
+<meta name="description" content="Personal workout tracker with Firebase cloud sync.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0b0d0c;--cd:#151917;--cd2:#1c221f;--ac:#b6ff3b;--tx:#f1f5f2;--mu:#8a968f;--bd:#262d29;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+#app{max-width:760px;margin:0 auto;padding:18px 16px}
+.pg{animation:up .35s ease}@keyframes up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+h1{font-size:30px;line-height:1.15}h2{font-size:22px;margin-bottom:4px}h3{font-size:16px}
+.mu{color:var(--mu);font-size:13px}.ac{color:var(--ac)}
+.card{background:var(--cd);border:1px solid var(--bd);border-radius:18px;padding:16px;margin:12px 0;transition:.2s}
+.card.click{cursor:pointer}.card.click:hover{transform:translateY(-2px);border-color:#3a4a3f}
+.card.today{border-color:var(--ac);background:#1a2217;box-shadow:0 0 22px rgba(182,255,59,.22)}
+.badge{display:inline-block;font-size:11px;font-weight:700;background:var(--ac);color:#0b0d0c;border-radius:20px;padding:2px 9px;margin-left:8px;vertical-align:middle}
+.st{font-size:12px;font-weight:600;border-radius:20px;padding:3px 10px;border:1px solid var(--bd);color:var(--mu);white-space:nowrap}
+.st.Completed{color:#0b0d0c;background:var(--ac);border-color:var(--ac)}.st.In{color:var(--ac);border-color:var(--ac)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{background:var(--ac);color:#0b0d0c;border:0;border-radius:14px;padding:13px 20px;font-weight:800;font-size:15px;cursor:pointer;width:100%;margin-top:12px;letter-spacing:.4px}
+.btn.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}.btn.sm{width:auto;padding:8px 14px;font-size:13px;margin:0}
+.bar{height:8px;background:var(--cd2);border-radius:8px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ac);border-radius:8px;transition:width .4s}
+.sets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.set{border:1px solid var(--bd);background:var(--cd2);color:var(--tx);border-radius:12px;padding:10px 14px;cursor:pointer;font-size:14px}
+.set.on{background:var(--ac);color:#0b0d0c;border-color:var(--ac);font-weight:700}
+input,textarea{background:var(--cd2);border:1px solid var(--bd);color:var(--tx);border-radius:10px;padding:10px;font-size:14px;width:100%;font-family:inherit}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.grp{color:var(--ac);font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin:22px 0 -4px}
+.big{font-size:42px;font-weight:800;color:var(--ac)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats .card{margin:0;text-align:center}.stats b{font-size:26px;display:block;color:var(--ac)}
+.chart{display:flex;gap:8px;align-items:flex-end;height:130px;margin-top:14px}.chart div{flex:1;text-align:center;font-size:11px;color:var(--mu)}
+.chart i{display:block;background:var(--ac);border-radius:6px 6px 0 0;min-height:3px}
+.win{background:linear-gradient(135deg,#1f2b18,#151917);border:1px solid var(--ac);text-align:center}
+nav{position:fixed;bottom:0;left:0;right:0;background:rgba(15,18,16,.95);backdrop-filter:blur(10px);border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;border:0;color:var(--mu);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:4px 14px}
+nav button span{font-size:20px}nav button.on{color:var(--ac)}
+.back{background:none;border:0;color:var(--mu);cursor:pointer;font-size:14px;margin-bottom:8px;padding:4px 0}
+#sync{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));right:10px;font-size:11px;color:var(--mu);background:var(--cd);border:1px solid var(--bd);border-radius:20px;padding:4px 10px;z-index:5;cursor:pointer}
+textarea.ex{height:150px;font-size:12px}
+</style></head><body><div id="app"></div>
+<div id="sync">💾 Local only</div>
+<nav id="nav"></nav>
+<script>
+const WK=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],ORDER=[1,2,3,4,5,6,0];
+const PLAN={1:['Chest','Triceps'],2:['Legs'],3:[],4:['Back','Biceps'],5:['Shoulder','Triceps','Forearms'],6:['Abs & Core'],0:[]};
+const RESTN={3:'Recovery / Rest Day',0:'Complete Rest Day'};
+const X=(id,n,s,r,g,note)=>({id,n,s,r,g,note});
+const EX={
+Chest:[X('c1','Push-ups',1,'20','Warm-up'),X('c2','Incline Dumbbell Press',null,null,'Upper Chest','30° angle. Sets/reps not specified: enter your own target.'),X('c3','Decline Push-up',3,'20','Upper Chest'),X('c4','Flat Bench Press',3,'20','Middle Chest'),X('c5','Diamond Push-up',3,'15','Middle Chest'),X('c6','Incline Push-up',3,'25','Lower Chest')],
+Shoulder:[X('s1','Dumbbell Shoulder Press',3,'10','Front Delts'),X('s2','Dumbbell Lateral Raise',3,'10','Side Delts'),X('s3','Reverse Pec Deck Fly',3,'10','Rear Delts')],
+'Abs & Core':[X('a1','Crunches',3,'30','Upper Abs'),X('a2','Hanging Leg Raise',3,'10','Lower Abs'),X('a3','Lying Leg Raise',3,'25','Lower Abs'),X('a4','Plank',1,'5 min','Lower Abs','Original target 5 min. Shorter intervals are fine: edit the target in Settings.'),X('a5','Russian Twist',3,'25','Obliques'),X('a6','Side Plank',2,'2 min each side','Obliques','One set per side. Shorter intervals are fine.'),X('a7','Pelvic Tilt',null,null,'Deep Core (Transverse Abdominis)','No target specified: enter your own.'),X('a8','Inhale – Exhale Practice',null,null,'Deep Core (Transverse Abdominis)','No target specified: enter your own.')],
+Biceps:[X('b1','Biceps Curl',3,'30','Biceps'),X('b2','Concentration Curl',2,'25','Biceps')],
+Triceps:[X('t1','Overhead Dumbbell Extension',3,'25','Triceps'),X('t2','Diamond Push-up',2,'15','Triceps')],
+Forearms:[X('f1','Wrist Curl',3,'20','Wrist Flexor'),X('f2','Reverse Wrist Curl',3,'20','Wrist Extensor'),X('f3','Hammer Curl',3,'20','Brachioradialis')],
+Back:[X('k1','Dumbbell Shrugs',3,'20','Traps'),X('k2','Pull-ups',3,'5','Lats'),X('k3','Romanian Deadlift',3,'15','Erector Spinae')],
+Legs:[X('l1','Squat',3,'20','Quadriceps'),X('l2','Glute Bridge',3,'20','Hamstrings'),X('l3','Seated Calf Raises',3,'20','Calves'),X('l4','Tibialis Raise',3,'15','Tibialis')]};
+const QUOTES=['The only bad workout is the one that didn’t happen.','Small reps, big results.','Discipline beats motivation.','Your body keeps the score. Make it count.','Strong is built one set at a time.'];
+const KEY='fittrack_v1';let S={log:{},t:{}};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.onSave&&window.onSave()};
+window.getS=()=>S;window.setS=x=>{S=Object.assign({log:{},t:{}},x);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()};
+const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dateFor=wd=>{const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7)+((wd+6)%7));return iso(d)};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tgt=e=>{const o=S.t[e.id]||{};return{s:o.s!==undefined?o.s:e.s,r:o.r!==undefined?o.r:e.r}};
+const rec=(dt,a,id)=>((S.log[dt]||{})[a]||{})[id]||{};
+const wr=(dt,a,id)=>{S.log[dt]=S.log[dt]||{};S.log[dt][a]=S.log[dt][a]||{};return S.log[dt][a][id]=S.log[dt][a][id]||{d:[]}};
+const sd=(dt,a,e)=>{const s=tgt(e).s||0,d=rec(dt,a,e.id).d||[];let c=0;for(let i=0;i<s;i++)if(d[i])c++;return c};
+const done=(dt,a,e)=>{const s=tgt(e).s;return !!s&&sd(dt,a,e)===s};
+const aStat=(dt,a)=>{let dn=0,st=0;EX[a].forEach(e=>{if(done(dt,a,e))dn++;st+=sd(dt,a,e)});return{t:EX[a].length,dn,st}};
+const dStat=(wd,dt)=>{const A=PLAN[wd];if(!A.length)return{rest:1,status:'Rest Day',t:0,dn:0,st:0};let t=0,dn=0,st=0;A.forEach(a=>{const s=aStat(dt,a);t+=s.t;dn+=s.dn;st+=s.st});return{t,dn,st,status:dn===t?'Completed':st>0?'In Progress':'Not Started'}};
+function streaks(){const ks=Object.keys(S.log).sort();const end=new Date(),td=iso(end);let d=ks.length?new Date(ks[0]+'T00:00:00'):new Date(),cur=0,best=0;
+while(iso(d)<=td){const wd=d.getDay();if(PLAN[wd].length){if(dStat(wd,iso(d)).status==='Completed'){cur++;best=Math.max(best,cur)}else if(iso(d)!==td)cur=0}d.setDate(d.getDate()+1)}return{cur,best}}
+let V={p:'welcome'},CF=null;
+const go=(p,x)=>{V=Object.assign({p},x||{});CF=null;render();window.scrollTo(0,0)};
+const pctOf=(a,b)=>b?Math.round(a/b*100):0;
+const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
+function welcome(){const n=new Date();return `<div class="pg" style="padding-top:36px"><div class="big" style="font-size:54px">🏋️</div><h1 style="margin:14px 0 8px">Welcome Back, <span class="ac">Champion!</span> 💪</h1><p class="mu" style="font-size:16px">Every rep counts. Every day matters. Let’s get stronger.</p>
+<div class="card" style="margin-top:26px"><div class="mu">${n.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})}</div><h2 class="ac">${WK[n.getDay()]}</h2><p class="mu" style="margin-top:10px">“${QUOTES[n.getDate()%QUOTES.length]}”</p></div>
+<button class="btn" data-act="go" data-p="week">START WORKOUT</button></div>`}
+function week(){const td=new Date().getDay();return `<div class="pg"><h2>Weekly Plan</h2><p class="mu">Tap a day to open its workout.</p>`+ORDER.map(wd=>{const dt=dateFor(wd),s=dStat(wd,dt),T=wd===td,A=PLAN[wd];
+return `<div class="card click${T?' today':''}" data-act="day" data-wd="${wd}"><div class="row"><h3>${WK[wd].toUpperCase()}${T?'<span class="badge">TODAY</span>':''}</h3><span class="st ${s.status.split(' ')[0]}">${s.status}</span></div>
+<p class="mu" style="margin-top:6px">${A.length?A.join(' • '):RESTN[wd]}</p>${A.length?`<div class="row mu" style="margin-top:8px"><span>${s.dn}/${s.t} exercises completed</span><span>${pctOf(s.dn,s.t)}%</span></div>${bar(pctOf(s.dn,s.t))}`:''}${T&&A.length?'<button class="btn sm" style="margin-top:12px">START</button>':''}</div>`}).join('')+`</div>`}
+function day(){const wd=V.wd,A=PLAN[wd],dt=dateFor(wd);let h=`<div class="pg"><button class="back" data-act="go" data-p="week">← Weekly Plan</button><h2>${WK[wd].toUpperCase()} WORKOUT</h2><p class="mu">${dt}</p>`;
+if(!A.length)return h+`<div class="card win"><div class="big">😴</div><h2>${RESTN[wd]}</h2><p class="mu" style="margin-top:8px">Recovery is where muscles grow. Take a light walk, stretch gently, hydrate and sleep well. Rest days are never counted as missed.</p></div></div>`;
+const s=dStat(wd,dt);if(s.status==='Completed')h+=`<div class="card win"><h2>WORKOUT COMPLETED! 🔥</h2><p class="mu">Every area done today. Great work!</p></div>`;
+A.forEach((a,i)=>{const z=aStat(dt,a),p=pctOf(z.dn,z.t);h+=`<div class="card click" data-act="area" data-wd="${wd}" data-i="${i}"><div class="row"><h3>${esc(a)}</h3><span class="mu">${z.dn}/${z.t} done</span></div><p class="mu" style="margin-top:4px">${z.t} exercises</p>${bar(p)}<button class="btn sm" style="margin-top:12px">VIEW EXERCISES</button></div>`});return h+'</div>'}
+function area(){const wd=V.wd,a=PLAN[wd][V.i],dt=dateFor(wd),z=aStat(dt,a);let h=`<div class="pg"><button class="back" data-act="day" data-wd="${wd}">← ${WK[wd]}</button><h2>${esc(a)}</h2><p class="mu">${z.dn}/${z.t} exercises completed</p>${bar(pctOf(z.dn,z.t))}`;
+if(z.dn===z.t){const ds=dStat(wd,dt),all=ds.status==='Completed';h+=`<div class="card win" style="margin-top:16px"><h2>AREA COMPLETED! 🎉</h2><p class="mu" style="margin:6px 0">${esc(a)}</p><div class="stats" style="margin-top:12px"><div class="card"><b>${z.t}</b>Total exercises</div><div class="card"><b>${z.dn}</b>Completed</div><div class="card"><b>${z.st}</b>Sets done</div><div class="card"><b>100%</b>Completion</div></div>${all?`<h2 style="margin-top:16px">WORKOUT COMPLETED! 🔥</h2><button class="btn" data-act="go" data-p="week">BACK TO WEEKLY DASHBOARD</button>`:`<button class="btn g" data-act="day" data-wd="${wd}">NEXT AREA →</button>`}</div>`}
+let g='';EX[a].forEach(e=>{if(e.g!==g){g=e.g;h+=`<div class="grp">${esc(g)}</div>`}const t=tgt(e),r=rec(dt,a,e.id),dn=done(dt,a,e);
+h+=`<div class="card"><div class="row"><h3>${esc(e.n)}</h3><span class="st ${dn?'Completed':''}">${dn?'COMPLETED':'Pending'}</span></div>`;
+if(e.note)h+=`<p class="mu" style="margin-top:4px">${esc(e.note)}</p>`;
+if(!t.s){h+=`<p class="mu" style="margin-top:8px">Set your own target:</p><div class="g2"><input type="number" min="1" inputmode="numeric" placeholder="Sets" data-f="ts" data-id="${e.id}"><input placeholder="Reps / time" data-f="tr" data-id="${e.id}" value="${esc(t.r||'')}"></div><button class="btn sm" style="margin-top:8px" data-act="rr">SAVE TARGET</button></div>`;return}
+h+=`<p style="margin-top:8px">Target: <b class="ac">${t.s} ${t.s>1?'sets':'set'} × ${esc(t.r)}${/^\d+$/.test(t.r)?' reps':''}</b></p><div class="sets">`;
+for(let i=0;i<t.s;i++)h+=`<button class="set${(r.d||[])[i]?' on':''}" data-act="tog" data-a="${V.i}" data-id="${e.id}" data-n="${i}">${(r.d||[])[i]?'✓ ':''}Set ${i+1}</button>`;
+h+=`</div><div class="mu">${sd(dt,a,e)}/${t.s} sets completed</div>${bar(pctOf(sd(dt,a,e),t.s))}<div class="g2"><input placeholder="Weight used (kg)" data-f="w" data-id="${e.id}" value="${esc(r.w||'')}"><input placeholder="Notes (optional)" data-f="n" data-id="${e.id}" value="${esc(r.n||'')}"></div></div>`});return h+'</div>'}
+function progress(){const ks=Object.keys(S.log).sort().reverse(),sk=streaks();let dd=0,ee=0,ss=0;ks.forEach(k=>{const wd=new Date(k+'T00:00:00').getDay(),s=dStat(wd,k);if(s.status==='Completed')dd++;ee+=s.dn;ss+=s.st});
+let wt=0,wn=0,bars='';ORDER.forEach(wd=>{const s=dStat(wd,dateFor(wd));wt+=s.t;wn+=s.dn;const p=s.rest?0:pctOf(s.dn,s.t);bars+=`<div><span style="font-size:10px">${s.rest?'Rest':p+'%'}</span><i style="height:${s.rest?3:Math.max(p,3)}px;${s.rest?'opacity:.25':''}"></i>${WK[wd].slice(0,3)}</div>`});
+let h=`<div class="pg"><h2>Progress</h2><div class="stats" style="margin-top:12px"><div class="card"><b>${dd}</b>Workout days completed</div><div class="card"><b>${ee}</b>Exercises completed</div><div class="card"><b>${ss}</b>Sets completed</div><div class="card"><b>${pctOf(wn,wt)}%</b>Weekly completion</div><div class="card"><b>${sk.cur}</b>Current streak</div><div class="card"><b>${sk.best}</b>Longest streak</div></div>
+<div class="card"><h3>This week</h3><div class="chart">${bars}</div></div><h3 style="margin-top:20px">History</h3>`;
+if(!ks.length)h+=`<p class="mu" style="margin-top:8px">No workouts logged yet. Complete a set to start your history.</p>`;
+ks.forEach(k=>{const wd=new Date(k+'T00:00:00').getDay(),s=dStat(wd,k);h+=`<div class="card click" data-act="hist" data-d="${k}"><div class="row"><b>${k} · ${WK[wd]}</b><span class="st ${s.status.split(' ')[0]}">${s.status}</span></div><p class="mu">${PLAN[wd].join(' • ')} · ${s.st} sets · ${s.dn}/${s.t} exercises</p></div>`});return h+'</div>'}
+function hist(){const k=V.d,wd=new Date(k+'T00:00:00').getDay();let h=`<div class="pg"><button class="back" data-act="go" data-p="progress">← Progress</button><h2>${k} · ${WK[wd]}</h2>`;
+PLAN[wd].forEach(a=>{const z=aStat(k,a);h+=`<div class="card"><div class="row"><h3>${esc(a)}</h3><span class="mu">${z.dn}/${z.t} exercises</span></div>`;EX[a].forEach(e=>{const r=rec(k,a,e.id),c=sd(k,a,e);if(!c&&!r.w&&!r.n)return;h+=`<p style="margin-top:10px"><b>${esc(e.n)}</b> ${done(k,a,e)?'<span class="ac">✓</span>':''}<br><span class="mu">${c}/${tgt(e).s||'?'} sets${r.w?' · '+esc(r.w)+' kg':''}${r.n?'<br>Note: '+esc(r.n):''}</span></p>`});h+='</div>'});return h+'</div>'}
+function settings(){let h=`<div class="pg"><h2>Settings</h2><p class="mu">Edit sets and reps for any exercise. Leave sets empty to set it while training.</p>`;
+Object.keys(EX).forEach(a=>{h+=`<div class="card"><h3>${esc(a)}</h3>`;EX[a].forEach(e=>{const t=tgt(e);h+=`<p style="margin-top:10px;font-size:14px">${esc(e.n)}</p><div class="g2"><input type="number" min="1" placeholder="Sets" data-f="ts" data-id="${e.id}" value="${t.s||''}"><input placeholder="Reps / time" data-f="tr" data-id="${e.id}" value="${esc(t.r||'')}"></div>`});h+='</div>'});
+h+=`<div class="card"><h3>Data</h3>`+(CF==='reset'?`<p class="mu" style="margin-top:8px">Reset this week’s progress?</p><button class="btn sm" data-act="doreset">YES, RESET</button> <button class="btn sm g" data-act="cf" data-v="">Cancel</button>`:`<button class="btn g" data-act="cf" data-v="reset">Reset weekly progress</button>`)+
+(CF==='clear'?`<p class="mu" style="margin-top:12px">Delete ALL workout history? This cannot be undone.</p><button class="btn sm" data-act="doclear">YES, DELETE</button> <button class="btn sm g" data-act="cf" data-v="">Cancel</button>`:`<button class="btn g" data-act="cf" data-v="clear">Clear workout history</button>`)+
+`<button class="btn g" data-act="exp">Export workout history</button>${V.exp?`<textarea class="ex" readonly id="exp">${esc(JSON.stringify(S.log,null,1))}</textarea><p class="mu" style="margin-top:6px">Select all and copy this text to save your history.</p>`:''}</div></div>`;return h}
+function render(){const m={welcome,week,day,area,progress,hist,settings},o=V.p;document.getElementById('app').innerHTML=m[o]();
+const tab={welcome:'welcome',week:'week',day:'week',area:'week',progress:'progress',hist:'progress',settings:'settings'}[o];
+document.getElementById('nav').innerHTML=[['welcome','🏠','Home'],['week','📅','Weekly Plan'],['progress','📈','Progress'],['settings','⚙️','Settings']].map(x=>`<button class="${tab===x[0]?'on':''}" data-act="go" data-p="${x[0]}"><span>${x[1]}</span>${x[2]}</button>`).join('')}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const d=b.dataset;
+switch(d.act){case'go':go(d.p);break;case'day':go('day',{wd:+d.wd});break;case'area':go('area',{wd:+d.wd,i:+d.i});break;case'hist':go('hist',{d:d.d});break;
+case'tog':{const wd=V.wd,a=PLAN[wd][+d.a],r=wr(dateFor(wd),a,d.id);r.d[+d.n]=!r.d[+d.n];save();render();break}
+case'rr':render();break;case'cf':CF=d.v||null;render();break;
+case'doreset':for(let i=0;i<7;i++)delete S.log[dateFor(i)];save();CF=null;render();break;
+case'doclear':S.log={};save();CF=null;render();break;case'exp':V.exp=true;render();const t=document.getElementById('exp');if(t){t.focus();t.select()}break}});
+document.addEventListener('input',ev=>{const i=ev.target,f=i.dataset.f;if(!f)return;const id=i.dataset.id;
+if(f==='ts'||f==='tr'){S.t[id]=S.t[id]||{};if(f==='ts')S.t[id].s=i.value===''?null:Math.max(1,Math.min(20,+i.value));else S.t[id].r=i.value}
+else{const a=PLAN[V.wd][V.i];wr(dateFor(V.wd),a,id)[f]=i.value}save()});
+render();
+</script><script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInAnonymously,onAuthStateChanged,GoogleAuthProvider,linkWithPopup,signInWithPopup}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,collection,getDocs,doc,setDoc,deleteDoc,getDoc}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// 👇 PASTE YOUR FIREBASE CONFIG HERE (Firebase console > Project settings > Your apps > Web app)
+const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT.firebaseapp.com",projectId:"YOUR_PROJECT_ID",storageBucket:"YOUR_PROJECT.appspot.com",messagingSenderId:"YOUR_SENDER_ID",appId:"YOUR_APP_ID"};
+const st=document.getElementById('sync'),say=t=>st.textContent=t;
+if(firebaseConfig.apiKey.startsWith('YOUR')){say('💾 Local only (add Firebase config)')}else{
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+let uid=null,synced={},tsync='',timer;
+const tag=()=>auth.currentUser&&auth.currentUser.isAnonymous?' · tap to secure with Google':'';
+const push=async()=>{if(!uid)return;const S=getS();try{say('☁️ Syncing…');
+for(const k of Object.keys(S.log)){const j=JSON.stringify(S.log[k]);if(synced[k]!==j){const wd=new Date(k+'T00:00:00').getDay(),z=dStat(wd,k);
+await setDoc(doc(db,'users',uid,'days',k),{date:k,weekday:WK[wd],areas:PLAN[wd],setsCompleted:z.st,exercisesCompleted:z.dn,totalExercises:z.t,status:z.status,data:j});synced[k]=j}}
+for(const k of Object.keys(synced))if(!(k in S.log)){await deleteDoc(doc(db,'users',uid,'days',k));delete synced[k]}
+const tj=JSON.stringify(S.t);if(tj!==tsync){await setDoc(doc(db,'users',uid,'meta','targets'),{data:tj});tsync=tj}
+say('☁️ Synced'+tag())}catch(e){say('⚠️ Offline – saved on this device')}};
+window.onSave=()=>{clearTimeout(timer);timer=setTimeout(push,800)};
+onAuthStateChanged(auth,async u=>{if(!u){signInAnonymously(auth).catch(()=>say('⚠️ Sign-in failed'));return}
+uid=u.uid;synced={};tsync='';try{say('☁️ Loading…');const S=getS(),log={...S.log};
+(await getDocs(collection(db,'users',uid,'days'))).forEach(d=>{const v=d.data();try{log[d.id]=JSON.parse(v.data);synced[d.id]=v.data}catch(e){}});
+let t=S.t;const tm=await getDoc(doc(db,'users',uid,'meta','targets'));if(tm.exists()){t=JSON.parse(tm.data().data);tsync=tm.data().data}
+setS({log,t});await push()}catch(e){say('⚠️ Offline – saved on this device')}});
+st.onclick=async()=>{const u=auth.currentUser;if(!u||!u.isAnonymous)return;const pr=new GoogleAuthProvider();
+try{await linkWithPopup(u,pr);say('☁️ Synced · Google linked')}catch(e){if(e.code==='auth/credential-already-in-use'){try{await signInWithPopup(auth,pr)}catch(x){}}else say('⚠️ Google sign-in failed')}};
+}
+</script>
+</body></html>
